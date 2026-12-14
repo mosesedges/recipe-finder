@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { buildMealUrl, type FilterUrlOptions } from "@/lib/utils";
 
 /**
  * Props for the MealCard component
@@ -15,6 +16,10 @@ interface MealCardProps {
   category?: string;
   /** Optional area/cuisine name (e.g., "Italian", "Chinese") */
   area?: string;
+  /** Current search/filter/page state, passed on so the detail page can link back to it */
+  listState?: FilterUrlOptions;
+  /** Load the image immediately; use for cards visible on first paint */
+  eager?: boolean;
 }
 
 /**
@@ -24,9 +29,9 @@ interface MealCardProps {
  * Links to the meal detail page at `/meals/[id]`.
  *
  * Features:
- * - Responsive image with lazy loading and optimized sizing
+ * - Responsive image, lazy loaded unless `eager` is set
  * - Color-coded tags (blue for category, green for area)
- * - Hover effect with elevated shadow
+ * - Hover effect with elevated shadow and a visible keyboard focus ring
  * - Truncated meal name (single line with ellipsis)
  *
  * @example
@@ -46,10 +51,12 @@ export default function MealCard({
   thumbnail,
   category,
   area,
+  listState,
+  eager = false,
 }: MealCardProps) {
   return (
-    <Card href={`/meals/${id}`}>
-      <CardImage src={thumbnail} alt={name} />
+    <Card href={buildMealUrl(id, listState)}>
+      <CardImage src={thumbnail} eager={eager} />
       <CardContent>
         <CardTitle>{name}</CardTitle>
         <CardTags>
@@ -72,7 +79,7 @@ function Card({ href, children }: CardProps) {
   return (
     <Link
       href={href}
-      className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-xl transition-shadow duration-300 block"
+      className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-xl transition-shadow duration-300 block h-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
     >
       {children}
     </Link>
@@ -81,19 +88,21 @@ function Card({ href, children }: CardProps) {
 
 interface CardImageProps {
   src: string;
-  alt: string;
+  eager: boolean;
 }
 
-function CardImage({ src, alt }: CardImageProps) {
+// The meal name is already the link text, so the image is decorative here;
+// repeating the name as alt text would make screen readers read it twice.
+function CardImage({ src, eager }: CardImageProps) {
   return (
     <div className="relative h-48 w-full bg-gray-200">
       <Image
         src={src}
-        alt={alt}
+        alt=""
         fill
-        loading="lazy"
+        loading={eager ? "eager" : "lazy"}
         className="object-cover"
-        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+        sizes="(min-width: 1024px) 300px, (min-width: 640px) 50vw, 100vw"
       />
     </div>
   );
