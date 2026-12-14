@@ -2,6 +2,7 @@ import type { GetServerSideProps } from "next";
 import Router from "next/router";
 import { useEffect, useRef } from "react";
 import ActiveFilters from "@/components/ActiveFilters";
+import BackToTop from "@/components/BackToTop";
 import EmptyState from "@/components/EmptyState";
 import ErrorMessage from "@/components/ErrorMessage";
 import FilterPanel from "@/components/FilterPanel";
@@ -144,6 +145,12 @@ export default function Home({
               selectedCategories={selectedCategories}
               selectedAreas={selectedAreas}
             />
+          )}
+
+          {/* On small screens the filters and a long grid stack up; desktop
+              keeps the filters beside the results, so it is not needed there. */}
+          {results && !isLoading && results.total > 0 && (
+            <BackToTop className="lg:hidden" />
           )}
         </section>
       </div>

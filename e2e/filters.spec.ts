@@ -67,4 +67,14 @@ test.describe("filters", () => {
 
     await expect(page).toHaveURL("/?search=lamb");
   });
+
+  test("clears all filters from the filter panel", async ({ page }) => {
+    await page.goto("/?search=lamb&category=Lamb&area=Indian");
+
+    await page.getByRole("link", { name: "Clear All", exact: true }).click();
+
+    await expect(page).toHaveURL("/?search=lamb");
+    await expect(page.getByRole("checkbox", { name: "Indian" })).not.toBeChecked();
+    await expect(page.getByRole("link", { name: "Clear All", exact: true })).toHaveCount(0);
+  });
 });

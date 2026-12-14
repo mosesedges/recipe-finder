@@ -2,7 +2,12 @@
  * @jest-environment node
  */
 import { PAGE_SIZE, findMeals } from "./meals";
-import { filterByArea, filterByCategory, searchMeals } from "./mealdb";
+import {
+  filterByArea,
+  filterByCategory,
+  getMealById,
+  searchMeals,
+} from "./mealdb";
 import type { MealQuery } from "./search-params";
 import type { Meal, MealSummary } from "@/types/meal";
 
@@ -11,6 +16,7 @@ jest.mock("./mealdb");
 const mockSearch = jest.mocked(searchMeals);
 const mockByCategory = jest.mocked(filterByCategory);
 const mockByArea = jest.mocked(filterByArea);
+const mockLookup = jest.mocked(getMealById);
 
 function summary(id: string): MealSummary {
   return { idMeal: id, strMeal: `Meal ${id}`, strMealThumb: `${id}.jpg` };
@@ -41,6 +47,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   mockByCategory.mockImplementation(async (c) => byCategory[c] ?? []);
   mockByArea.mockImplementation(async (a) => byArea[a] ?? []);
+  mockLookup.mockResolvedValue(null);
 });
 
 describe("findMeals without a search term", () => {
@@ -93,7 +100,24 @@ describe("findMeals without a search term", () => {
     ]);
   });
 
-  it("leaves the unknown tag empty when only one filter type is used", async () => {
+  it("looks up the missing tag when only one filter type is used", async () => {
+    mockLookup.mockResolvedValue(meal("3", "Chicken", "Italian"));
+
+    const result = await findMeals(query({ categories: ["Chicken"] }));
+
+    expect(result.meals[0]).toMatchObject({ category: "Chicken", area: "Italian" });
+    expect(mockLookup).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not look up meals whose tags are both known", async () => {
+    await findMeals(query({ categories: ["Chicken"], areas: ["Mexican"] }));
+
+    expect(mockLookup).not.toHaveBeenCalled();
+  });
+
+  it("leaves the unknown tag empty when the lookup fails", async () => {
+    mockLookup.mockRejectedValue(new Error("network down"));
+
     const result = await findMeals(query({ areas: ["Mexican"] }));
 
     expect(result.meals[0]).toMatchObject({ category: null, area: "Mexican" });

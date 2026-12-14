@@ -57,6 +57,37 @@ describe("FilterPanel", () => {
     expect(screen.getByRole("checkbox", { name: "Beef" })).not.toBeChecked();
   });
 
+  it("hides Clear All when nothing is selected", () => {
+    render(<FilterPanel categories={categories} areas={areas} />);
+
+    expect(screen.queryByRole("link", { name: "Clear All" })).not.toBeInTheDocument();
+  });
+
+  it("shows Clear All when filters are selected, keeping the search", () => {
+    render(
+      <FilterPanel
+        categories={categories}
+        areas={areas}
+        selectedAreas={["Italian"]}
+        searchQuery="pie"
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: "Clear All" })).toHaveAttribute(
+      "href",
+      "/?search=pie",
+    );
+  });
+
+  it("shows Clear All as soon as a box is ticked", async () => {
+    const user = userEvent.setup();
+    render(<FilterPanel categories={categories} areas={areas} />);
+
+    await user.click(screen.getByRole("checkbox", { name: "Beef" }));
+
+    expect(screen.getByRole("link", { name: "Clear All" })).toBeInTheDocument();
+  });
+
   it("is a GET form that keeps the search and resets the page", () => {
     render(
       <FilterPanel categories={categories} areas={areas} searchQuery="pie" />,
@@ -139,5 +170,73 @@ describe("FilterPanel", () => {
 
     expect(screen.getByRole("checkbox", { name: "Italian" })).not.toBeChecked();
     expect(screen.getByRole("checkbox", { name: "Mexican" })).toBeChecked();
+  });
+
+  describe("collapsible groups", () => {
+    function mockScreen(isDesktop: boolean) {
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: isDesktop && query.includes("min-width"),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+      }));
+    }
+
+    const details = (name: string) =>
+      screen.getByRole("group", { name }).closest("details") as HTMLDetailsElement;
+
+    afterEach(() => {
+      // @ts-expect-error jsdom has no matchMedia; remove the mock again.
+      delete window.matchMedia;
+    });
+
+    it("starts collapsed on small screens", () => {
+      mockScreen(false);
+      render(<FilterPanel categories={categories} areas={areas} />);
+
+      expect(details("Category").open).toBe(false);
+      expect(details("Cuisine / Area").open).toBe(false);
+    });
+
+    it("starts open on desktop", () => {
+      mockScreen(true);
+      render(<FilterPanel categories={categories} areas={areas} />);
+
+      expect(details("Category").open).toBe(true);
+      expect(details("Cuisine / Area").open).toBe(true);
+    });
+
+    it("opens and closes a group from its heading", async () => {
+      mockScreen(false);
+      const user = userEvent.setup();
+      render(<FilterPanel categories={categories} areas={areas} />);
+
+      await user.click(screen.getByText("Category", { selector: "summary span" }));
+      expect(details("Category").open).toBe(true);
+      expect(details("Cuisine / Area").open).toBe(false);
+
+      await user.click(screen.getByText("Category", { selector: "summary span" }));
+      expect(details("Category").open).toBe(false);
+    });
+
+    it("shows how many options are selected in a collapsed group", () => {
+      mockScreen(false);
+      render(
+        <FilterPanel
+          categories={categories}
+          areas={areas}
+          selectedAreas={["Italian", "Mexican"]}
+        />,
+      );
+
+      expect(screen.getByText("(2 selected)")).toBeInTheDocument();
+    });
+
+    it("renders groups closed on the server so phones do not flash open", () => {
+      const html = renderToString(
+        <FilterPanel categories={categories} areas={areas} />,
+      );
+
+      expect(html).not.toMatch(/<details[^>]*\sopen/);
+    });
   });
 });

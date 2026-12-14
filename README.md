@@ -69,7 +69,7 @@ npm start
 |---|---|
 | 1. Search by name, server-handled, enhanced with JS | [SearchBar](components/SearchBar.tsx), [pages/index.tsx](pages/index.tsx) |
 | 2. Category and area filters, multi-select, OR within / AND across | [FilterPanel](components/FilterPanel.tsx), [lib/meals.ts](lib/meals.ts) |
-| 3. Responsive grid, loading and empty states | [MealGrid](components/MealGrid.tsx), [MealCard](components/MealCard.tsx), [EmptyState](components/EmptyState.tsx), [useRouteLoading](hooks/useRouteLoading.ts) |
+| 3. Responsive grid, loading and empty states | [MealGrid](components/MealGrid.tsx), [MealCard](components/MealCard.tsx), [EmptyState](components/EmptyState.tsx), [useRouteLoading](hooks/useRouteLoading.ts), [BackToTop](components/BackToTop.tsx) |
 | 4. 12 per page, state kept in the URL, edge cases | [Pagination](components/Pagination.tsx), [lib/meals.ts](lib/meals.ts), redirects in [pages/index.tsx](pages/index.tsx) |
 | 5. Detail page at `/meals/[id]` with back navigation | [pages/meals/[id].tsx](pages/meals/[id].tsx), [BackLink](components/BackLink.tsx), [lib/recipe.ts](lib/recipe.ts) |
 | 6. Caching and invalidation | [lib/cache.ts](lib/cache.ts), [lib/mealdb.ts](lib/mealdb.ts), `Cache-Control` headers in both pages |
@@ -80,7 +80,7 @@ npm start
 
 ```
 components/   UI components (the provided ones are extended in place)
-hooks/        useHydrated, useRouteLoading
+hooks/        useHydrated, useMediaQuery, useRouteLoading
 lib/
   cache.ts          TTL + LRU in-memory cache
   mealdb.ts         typed TheMealDB client (timeouts, errors, caching)
@@ -100,7 +100,7 @@ The URL is the single source of truth: `/?search=lamb&category=Lamb&area=Indian&
 1. `getServerSideProps` loads the category and area lists, then normalises the query against them. Casing is fixed (`beef` becomes `Beef`), unknown values are dropped, and the page number is checked.
 2. `findMeals` gets the matching meals.
    - **With a search term,** it makes one `search.php` call. Those results already include category and area, so filters are applied in memory.
-   - **With filters only,** the free API accepts one value per `filter.php` call. Each selected value is fetched in parallel, unioned within its type (OR), then intersected across types (AND). The request a meal came from supplies its card tags, so no lookups are needed.
+   - **With filters only,** the free API accepts one value per `filter.php` call. Each selected value is fetched in parallel, unioned within its type (OR), then intersected across types (AND). The request a meal came from supplies the tag it was matched on. When only one filter type is used, the other tag (e.g. the cuisine when filtering by category) is filled in with a cached `lookup.php` call for each meal on the current page only, so it costs at most 12 requests. If a lookup fails, that card simply leaves the tag out.
 3. Only the 12 meals for the current page go to the client, plus the category and area names without their long descriptions.
 4. A page number that is invalid or past the end redirects (307) to the page actually shown, so each page of results has one URL.
 
@@ -146,11 +146,18 @@ Every feature is plain HTML first. JavaScript only makes it nicer.
 |---|---|---|
 | Search | GET form to `/` | Client-side navigation, no full reload |
 | Filters | Checkboxes and an **Apply filters** button | Each change applies immediately and focus stays on the checkbox |
+| Clear All (filter panel) | Link to the current search with no filters | Client-side link; focus moves to the filter form as the button disappears |
+| Collapsible filter groups | Native `<details>`; collapsed on small screens, lists always shown on desktop | Collapsed on small screens, open on desktop, and can be toggled at any size |
+| Back to top (small screens) | In-page link to `#main-content` | Smooth scroll (instant with reduced motion), URL unchanged, focus moves to the top |
 | Pagination and filter badges | Links | Client-side links |
 | Loading | Browser navigation | Skeleton and `aria-busy` after 150 ms, so cached responses don't flash |
 | Back to search | Link to the exact results page, rebuilt from list state carried on the detail URL | `history.back()` when the previous page was the list, restoring scroll position |
 
 **Apply filters button.** It is hidden only once React has hydrated (`useHydrated`), not with `<noscript>`. It is therefore still there if scripts are enabled but fail to load.
+
+**Collapsible filter groups.** Below the `lg` breakpoint the filters stack above the results, and the 195-item cuisine list pushes the meals far down the page. Each group (Category, Cuisine / Area) is now a native `<details>` with the selected count in its heading, e.g. "Cuisine / Area (2 selected)". The server cannot know the screen size, so it renders both groups closed. CSS (`::details-content`) keeps the lists visible on desktop until React hydrates and opens them, which avoids the lists flashing open and then shut on phones.
+
+**Back to top.** On small screens a "Back to top" link follows the results and pagination. Desktop keeps the filters beside the results, so it is hidden there.
 
 **Search keeps filters, and filters keep the search.** Each form carries the other's values as hidden inputs. Changing either resets to page 1.
 
@@ -165,7 +172,7 @@ The target is WCAG 2.2 AA, checked by axe in the e2e suite.
 
 **Forms:**
 - A real label on the search input.
-- Each filter group is a `fieldset` with a `legend`.
+- Each filter group is a `fieldset` with a `legend`, inside a `<details>` whose `summary` is announced as an expandable button with its open/closed state.
 
 **Announcements:**
 - The results summary ("Found 24 meals (Page 1 of 2)") is a polite live region.
@@ -174,6 +181,8 @@ The target is WCAG 2.2 AA, checked by axe in the e2e suite.
 **Focus management:**
 - After client-side navigation, focus stays in the search box or on a filter checkbox if that's where it was.
 - Otherwise it moves to the results heading. This covers pagination, removing a badge, and back/forward.
+- **Clear All** in the filter panel disappears once it is used, so focus moves to the filter form instead of dropping to the top of the page.
+- **Back to top** moves focus to the main content as well as scrolling, so the next Tab starts from the top.
 
 **Label in Name (2.5.3):** filter badges are announced as "Remove Category: Beef", which contains their visible text.
 
@@ -189,7 +198,7 @@ The target is WCAG 2.2 AA, checked by axe in the e2e suite.
 
 ### Testing
 
-**Unit and component tests (Jest).** 196 tests, about 97% line coverage. The uncovered code is provided boilerplate such as `pages/api/hello.ts`. They cover:
+**Unit and component tests (Jest).** 208 tests, about 97% line coverage. The uncovered code is provided boilerplate such as `pages/api/hello.ts`. They cover:
 - the cache, including expiry, LRU order, shared in-flight requests and late failures
 - the API client, with `fetch` mocked: URLs, odd API responses, timeouts and HTTP errors
 - the OR/AND and pagination logic
@@ -201,8 +210,9 @@ The target is WCAG 2.2 AA, checked by axe in the e2e suite.
 **End-to-end tests (Playwright).** These run against a production build pointed at an offline mock of TheMealDB ([e2e/mock-api/server.mjs](e2e/mock-api/server.mjs)), so results are deterministic.
 - **Two projects:** every spec runs once with JavaScript enabled and once with it disabled.
 - **JS-only tests:** [enhancements.spec.ts](e2e/enhancements.spec.ts) covers client navigation, focus behaviour and scroll restoration.
+- **Small screens:** [mobile.spec.ts](e2e/mobile.spec.ts) runs at a 390 × 844 viewport. It checks that the filter groups start collapsed and open on demand, and that Back to top returns to the top. It also checks that desktop shows the lists open and hides Back to top.
 - **Accessibility scans:** axe checks seven pages against WCAG 2.2 AA tags. axe is a script, so it cannot run in a JS-disabled page. Instead the JavaScript project scans each page twice: hydrated, and with the app's scripts blocked, which gives the exact no-JS markup.
-- **Totals:** 66 tests pass and 14 are skipped by design (the axe scans in the no-JS project).
+- **Totals:** 74 tests pass and 14 are skipped by design (the axe scans in the no-JS project).
 
 ### Assumptions and decisions
 
@@ -226,7 +236,6 @@ The target is WCAG 2.2 AA, checked by axe in the e2e suite.
 ### Possible next steps
 
 - A CI workflow running `npm run validate` on pull requests.
-- A collapsible filter drawer on small screens. The 195-area list is long on mobile, even though it scrolls inside its own box.
 - A shared cache (for example Redis) when running on several instances.
 
 ## Submission Guidelines

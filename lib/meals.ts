@@ -1,4 +1,9 @@
-import { filterByArea, filterByCategory, searchMeals } from "@/lib/mealdb";
+import {
+  filterByArea,
+  filterByCategory,
+  getMealById,
+  searchMeals,
+} from "@/lib/mealdb";
 import type { MealQuery } from "@/lib/search-params";
 import type { MealSummary } from "@/types/meal";
 
@@ -36,7 +41,7 @@ export async function findMeals(query: MealQuery): Promise<MealResults> {
   const start = (page - 1) * PAGE_SIZE;
 
   return {
-    meals: matches.slice(start, start + PAGE_SIZE),
+    meals: await fillMissingTags(matches.slice(start, start + PAGE_SIZE)),
     total: matches.length,
     page,
     totalPages,
@@ -121,4 +126,27 @@ function toListItem(
     category,
     area,
   };
+}
+
+// filter.php only tells us the value a meal was matched on, so filtering by
+// category alone leaves the cuisine unknown (and vice versa). Look up just the
+// meals on the current page (cached, at most PAGE_SIZE requests) to fill in
+// the missing tag. A failed lookup keeps the card without that tag rather
+// than failing the whole page.
+async function fillMissingTags(items: MealListItem[]): Promise<MealListItem[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      if (item.category && item.area) return item;
+      try {
+        const meal = await getMealById(item.id);
+        return {
+          ...item,
+          category: item.category ?? meal?.strCategory ?? null,
+          area: item.area ?? meal?.strArea ?? null,
+        };
+      } catch {
+        return item;
+      }
+    }),
+  );
 }
