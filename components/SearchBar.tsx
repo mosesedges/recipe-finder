@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { submitFormWithRouter } from "@/lib/form-navigation";
+import { navigateWithForm } from "@/lib/form-navigation";
 import { MAX_SEARCH_LENGTH } from "@/lib/search-params";
 
 /**
@@ -54,7 +54,10 @@ export default function SearchBar({
       action="/"
       role="search"
       className="w-full"
-      onSubmit={submitFormWithRouter}
+      onSubmit={(event) => {
+        event.preventDefault();
+        navigateWithForm(event.currentTarget);
+      }}
     >
       <label htmlFor={inputId} className="sr-only">
         Search meals by name
