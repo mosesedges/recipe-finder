@@ -1,4 +1,9 @@
-import { MAX_SEARCH_LENGTH, parseMealQuery, parsePage } from "./search-params";
+import {
+  MAX_SEARCH_LENGTH,
+  parseListState,
+  parseMealQuery,
+  parsePage,
+} from "./search-params";
 
 const known = {
   categories: ["Beef", "Chicken", "Dessert"],
@@ -69,4 +74,27 @@ describe("parsePage", () => {
       expect(parsePage(value)).toBe(1);
     },
   );
+});
+
+describe("parseListState", () => {
+  it("reads the list state without validating filter names", () => {
+    expect(
+      parseListState({
+        search: " lamb ",
+        category: ["Lamb", "Lamb", ""],
+        area: "Atlantis",
+        page: "2",
+      }),
+    ).toEqual({
+      searchQuery: "lamb",
+      categories: ["Lamb"],
+      areas: ["Atlantis"],
+      page: 2,
+    });
+  });
+
+  it("leaves page 1 and invalid pages out", () => {
+    expect(parseListState({ page: "1" }).page).toBeUndefined();
+    expect(parseListState({ page: "abc" }).page).toBeUndefined();
+  });
 });

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import Tag from "@/components/Tag";
 import { buildMealUrl, type FilterUrlOptions } from "@/lib/utils";
 
 /**
@@ -135,21 +136,5 @@ interface CardTagsProps {
 function CardTags({ children }: CardTagsProps) {
   return (
     <div className="flex flex-wrap gap-2 text-sm text-gray-600">{children}</div>
-  );
-}
-
-interface TagProps {
-  variant: "blue" | "green";
-  children: React.ReactNode;
-}
-
-function Tag({ variant, children }: TagProps) {
-  const variants = {
-    blue: "bg-blue-100 text-blue-800",
-    green: "bg-green-100 text-green-800",
-  };
-
-  return (
-    <span className={`${variants[variant]} px-2 py-1 rounded`}>{children}</span>
   );
 }

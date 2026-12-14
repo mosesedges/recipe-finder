@@ -78,3 +78,48 @@ export function getYoutubeVideo(url: string | null | undefined): YoutubeVideo | 
     watchUrl: `https://www.youtube.com/watch?v=${id}`,
   };
 }
+
+/** Returns the URL only if it is a well-formed http(s) link. */
+export function getSafeUrl(url: string | null | undefined): string | null {
+  try {
+    const parsed = new URL(url ?? "");
+    return parsed.protocol === "https:" || parsed.protocol === "http:"
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface MealDetail {
+  id: string;
+  name: string;
+  image: string;
+  category: string;
+  area: string;
+  tags: string[];
+  ingredients: Ingredient[];
+  steps: string[];
+  /** Embeddable player, only for recognised YouTube links */
+  videoEmbedUrl: string | null;
+  /** Link to the video; some meals point to sites other than YouTube */
+  videoUrl: string | null;
+}
+
+/** Shapes a meal for the detail page, so the page receives only what it renders. */
+export function toMealDetail(meal: Meal): MealDetail {
+  const youtube = getYoutubeVideo(meal.strYoutube);
+
+  return {
+    id: meal.idMeal,
+    name: meal.strMeal,
+    image: meal.strMealThumb,
+    category: meal.strCategory,
+    area: meal.strArea,
+    tags: getTags(meal),
+    ingredients: getIngredients(meal),
+    steps: getInstructionSteps(meal),
+    videoEmbedUrl: youtube?.embedUrl ?? null,
+    videoUrl: youtube?.watchUrl ?? getSafeUrl(meal.strYoutube),
+  };
+}

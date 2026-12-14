@@ -2,7 +2,9 @@ import {
   getIngredients,
   getInstructionSteps,
   getTags,
+  getSafeUrl,
   getYoutubeVideo,
+  toMealDetail,
 } from "./recipe";
 import type { Meal } from "@/types/meal";
 
@@ -155,5 +157,70 @@ describe("getYoutubeVideo", () => {
     "javascript:alert(1)",
   ])("rejects %p", (url) => {
     expect(getYoutubeVideo(url)).toBeNull();
+  });
+});
+
+describe("getSafeUrl", () => {
+  it("keeps http and https links", () => {
+    expect(getSafeUrl("https://www.bbcgoodfood.com/recipes/squid")).toBe(
+      "https://www.bbcgoodfood.com/recipes/squid",
+    );
+    expect(getSafeUrl("http://example.com/")).toBe("http://example.com/");
+  });
+
+  it.each(["", null, "not a url", "javascript:alert(1)", "data:text/html,hi"])(
+    "rejects %p",
+    (url) => {
+      expect(getSafeUrl(url)).toBeNull();
+    },
+  );
+});
+
+describe("toMealDetail", () => {
+  const base = meal({
+    idMeal: "52805",
+    strMeal: "Lamb Biryani",
+    strMealThumb: "https://example.com/biryani.jpg",
+    strCategory: "Lamb",
+    strArea: "Indian",
+    strTags: "Curry,Meat",
+    strInstructions: "STEP 1\r\nGrind the nuts.\r\nFry the onions.",
+    strIngredient1: "Cashew nuts",
+    strMeasure1: "12",
+    strYoutube: "https://www.youtube.com/watch?v=0PXbbL1QdaA",
+  });
+
+  it("shapes a meal for the detail page", () => {
+    expect(toMealDetail(base)).toEqual({
+      id: "52805",
+      name: "Lamb Biryani",
+      image: "https://example.com/biryani.jpg",
+      category: "Lamb",
+      area: "Indian",
+      tags: ["Curry", "Meat"],
+      ingredients: [{ ingredient: "Cashew nuts", measure: "12" }],
+      steps: ["Grind the nuts.", "Fry the onions."],
+      videoEmbedUrl: "https://www.youtube-nocookie.com/embed/0PXbbL1QdaA",
+      videoUrl: "https://www.youtube.com/watch?v=0PXbbL1QdaA",
+    });
+  });
+
+  it("links to a non-YouTube video without embedding it", () => {
+    const detail = toMealDetail({
+      ...base,
+      strYoutube: "https://www.tiktok.com/@chef/video/7280471655959383297",
+    });
+
+    expect(detail.videoEmbedUrl).toBeNull();
+    expect(detail.videoUrl).toBe(
+      "https://www.tiktok.com/@chef/video/7280471655959383297",
+    );
+  });
+
+  it("has no video when the link is missing", () => {
+    const detail = toMealDetail({ ...base, strYoutube: "" });
+
+    expect(detail.videoEmbedUrl).toBeNull();
+    expect(detail.videoUrl).toBeNull();
   });
 });
