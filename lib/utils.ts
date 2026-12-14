@@ -12,7 +12,8 @@ export function buildFilterUrl(options: {
   areas.forEach((area) => params.append("area", area));
   if (page !== undefined) params.set("page", page.toString());
 
-  return `/?${params.toString()}`;
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
 }
 
 /**

@@ -9,6 +9,8 @@ interface ActiveFiltersProps {
   selectedCategories: string[];
   /** Array of currently selected area/cuisine filter names */
   selectedAreas: string[];
+  /** Current search query, kept when a filter is removed */
+  searchQuery?: string;
 }
 /**
  * ActiveFilters Component
@@ -20,21 +22,23 @@ interface ActiveFiltersProps {
  *
  * Features:
  * - Color-coded badges (blue for categories, green for areas)
- * - Click to remove individual filters
- * - Automatically updates URL to reflect filter changes
- * - Accessible with proper ARIA labels
+ * - Click to remove individual filters, or clear them all
+ * - The search query is preserved; the page resets to 1
+ * - Plain links, so it works without JavaScript
  *
  * @example
  * ```tsx
  * <ActiveFilters
  *   selectedCategories={["Beef", "Dessert"]}
  *   selectedAreas={["Italian", "Chinese"]}
+ *   searchQuery="pie"
  * />
  * ```
  */
 export default function ActiveFilters({
   selectedCategories,
   selectedAreas,
+  searchQuery = "",
 }: ActiveFiltersProps) {
   if (selectedCategories.length === 0 && selectedAreas.length === 0) {
     return null;
@@ -51,6 +55,7 @@ export default function ActiveFilters({
           removeUrl={buildFilterUrl({
             categories: removeFromArray(selectedCategories, category),
             areas: selectedAreas,
+            searchQuery,
           })}
         />
       ))}
@@ -63,9 +68,19 @@ export default function ActiveFilters({
           removeUrl={buildFilterUrl({
             categories: selectedCategories,
             areas: removeFromArray(selectedAreas, area),
+            searchQuery,
           })}
         />
       ))}
+      <li>
+        <Link
+          href={buildFilterUrl({ searchQuery })}
+          scroll={false}
+          className="inline-flex items-center min-h-7 px-2 text-sm text-gray-700 underline underline-offset-2 hover:text-gray-900 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        >
+          Clear all filters
+        </Link>
+      </li>
     </FilterBadgeGroup>
   );
 }
@@ -77,7 +92,11 @@ interface FilterBadgeGroupProps {
 }
 
 function FilterBadgeGroup({ children }: FilterBadgeGroupProps) {
-  return <div className="mb-4 flex flex-wrap gap-2">{children}</div>;
+  return (
+    <ul aria-label="Active filters" className="mb-4 flex flex-wrap items-center gap-2">
+      {children}
+    </ul>
+  );
 }
 
 interface FilterBadgeProps {
@@ -99,16 +118,21 @@ function FilterBadge({ variant, label, value, removeUrl }: FilterBadgeProps) {
     },
   };
 
+  // The accessible name ("Remove Category: Beef") contains the visible text,
+  // so voice control users can activate it by what they see (WCAG 2.5.3).
   return (
-    <Link
-      href={removeUrl}
-      className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm transition-colors ${variants[variant].badge} ${variants[variant].hover}`}
-      aria-label={`Remove ${value} filter`}
-    >
-      <span>
-        {label}: {value}
-      </span>
-      <span aria-hidden="true">×</span>
-    </Link>
+    <li>
+      <Link
+        href={removeUrl}
+        scroll={false}
+        className={`inline-flex items-center gap-1 min-h-7 px-3 py-1 rounded-full text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${variants[variant].badge} ${variants[variant].hover}`}
+      >
+        <span className="sr-only">Remove </span>
+        <span>
+          {label}: {value}
+        </span>
+        <span aria-hidden="true">×</span>
+      </Link>
+    </li>
   );
 }
