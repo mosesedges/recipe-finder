@@ -18,7 +18,9 @@ describe("MealGrid", () => {
   it("renders the meals as a list of cards", () => {
     render(<MealGrid meals={[meal("1"), meal("2")]} />);
 
-    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    const items = within(screen.getByRole("list", { name: "Meals" })).getAllByRole(
+      "listitem",
+    );
     expect(items).toHaveLength(2);
     expect(screen.getByRole("link", { name: /Meal 2/ })).toHaveAttribute(
       "href",
