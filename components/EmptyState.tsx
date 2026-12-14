@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 /**
  * Props for the EmptyState component
  */
@@ -13,11 +15,13 @@ interface EmptyStateProps {
 /**
  * EmptyState Component
  *
- * Displays an appropriate message when no meals are found. The message and
- * styling change based on whether filters/search are active.
+ * Displays an appropriate message when no meals are found. The message
+ * changes based on whether filters/search are active.
  *
- * - With active filters: Shows "No meals found" message with red background
- * - Without filters: Shows helpful prompt message with gray background
+ * - With active filters: "No meals found" plus a link to start over
+ * - Without filters: a prompt to search or filter
+ *
+ * No results is not an error, so both states use neutral styling.
  *
  * @example
  * ```tsx
@@ -41,16 +45,20 @@ export default function EmptyState({
     searchQuery || selectedCategories.length > 0 || selectedAreas.length > 0;
 
   return (
-    <div
-      className={`rounded-lg p-12 text-center ${
-        hasActiveFilters ? "bg-red-50" : "bg-gray-100"
-      }`}
-    >
+    <div className="rounded-lg p-12 text-center bg-gray-100">
       <p className="text-gray-600 text-lg">
         {hasActiveFilters
           ? "No meals found. Try adjusting your search or filters."
           : "Search for a meal or use filters to discover recipes!"}
       </p>
+      {hasActiveFilters && (
+        <Link
+          href="/"
+          className="mt-4 inline-block text-blue-700 underline underline-offset-2 hover:text-blue-900 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        >
+          Clear search and filters
+        </Link>
+      )}
     </div>
   );
 }
