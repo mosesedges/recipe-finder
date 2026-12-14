@@ -91,8 +91,8 @@ function getPageNumbers(
  *   currentPage={2}
  *   totalPages={10}
  *   searchQuery="pasta"
- *   selectedCategories={["Italian"]}
- *   selectedAreas={["Europe"]}
+ *   selectedCategories={["Pasta"]}
+ *   selectedAreas={["Italian"]}
  * />
  * ```
  */
@@ -108,75 +108,58 @@ export default function Pagination({
   }
 
   const pageNumbers = getPageNumbers(currentPage, totalPages);
+  const pageUrl = (page: number) =>
+    buildFilterUrl({
+      categories: selectedCategories,
+      areas: selectedAreas,
+      searchQuery,
+      page,
+    });
 
   return (
     <nav
-      className="flex justify-center items-center gap-2 mt-10 mb-8"
+      className="flex flex-wrap justify-center items-center gap-2 mt-10 mb-8"
       aria-label="Pagination"
     >
-      {/* Previous Button */}
-      <PaginationPrevious
-        href={
-          currentPage > 1
-            ? buildFilterUrl({
-                categories: selectedCategories,
-                areas: selectedAreas,
-                searchQuery,
-                page: currentPage - 1,
-              })
-            : undefined
-        }
-        disabled={currentPage <= 1}
+      <PaginationStep
+        direction="previous"
+        href={currentPage > 1 ? pageUrl(currentPage - 1) : undefined}
       />
 
-      {/* Page Numbers */}
-      <div className="flex gap-1 mx-2">
+      <div className="flex flex-wrap justify-center gap-1 mx-2">
         {pageNumbers.map((page, idx) => {
           if (page === "ellipsis") {
             return <PaginationEllipsis key={`ellipsis-${idx}`} />;
           }
 
-          const pageNum = page as number;
-          const isActive = pageNum === currentPage;
+          const isActive = page === currentPage;
 
           return (
             <PaginationLink
-              key={pageNum}
-              href={buildFilterUrl({
-                categories: selectedCategories,
-                areas: selectedAreas,
-                searchQuery,
-                page: pageNum,
-              })}
+              key={page}
+              href={pageUrl(page)}
               isActive={isActive}
-              aria-label={`Page ${pageNum}`}
+              aria-label={`Page ${page}`}
               aria-current={isActive ? "page" : undefined}
             >
-              {pageNum}
+              {page}
             </PaginationLink>
           );
         })}
       </div>
 
-      {/* Next Button */}
-      <PaginationNext
-        href={
-          currentPage < totalPages
-            ? buildFilterUrl({
-                categories: selectedCategories,
-                areas: selectedAreas,
-                searchQuery,
-                page: currentPage + 1,
-              })
-            : undefined
-        }
-        disabled={currentPage >= totalPages}
+      <PaginationStep
+        direction="next"
+        href={currentPage < totalPages ? pageUrl(currentPage + 1) : undefined}
       />
     </nav>
   );
 }
 
 // Pagination subcomponents
+
+const focusRing =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
 
 interface PaginationLinkProps {
   href: string;
@@ -195,7 +178,7 @@ function PaginationLink({
   return (
     <Link
       href={href}
-      className={`w-10 h-10 flex items-center justify-center rounded-md transition-all font-medium text-sm ${
+      className={`w-10 h-10 flex items-center justify-center rounded-md transition-all font-medium text-sm ${focusRing} ${
         isActive
           ? "bg-blue-600 text-white shadow-sm"
           : "border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400"
@@ -218,47 +201,44 @@ function PaginationEllipsis() {
   );
 }
 
-interface PaginationNavigationProps {
+interface PaginationStepProps {
+  direction: "previous" | "next";
+  /** Omitted on the first/last page, which renders the control as disabled */
   href?: string;
-  disabled: boolean;
 }
 
-function PaginationPrevious({ href, disabled }: PaginationNavigationProps) {
-  if (disabled || !href) {
-    return (
-      <span className="min-w-[90px] px-4 py-2 border border-gray-200 rounded-md bg-gray-50 text-gray-400 cursor-not-allowed font-medium text-sm">
-        &larr; Previous
-      </span>
-    );
-  }
-
-  return (
-    <Link
-      href={href}
-      className="min-w-[90px] px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-all font-medium text-sm"
-      aria-label="Previous page"
-    >
-      &larr; Previous
-    </Link>
+function PaginationStep({ direction, href }: PaginationStepProps) {
+  const isPrevious = direction === "previous";
+  const label = isPrevious ? "Previous" : "Next";
+  const content = (
+    <>
+      {isPrevious && <span aria-hidden="true">&larr; </span>}
+      {label}
+      {!isPrevious && <span aria-hidden="true"> &rarr;</span>}
+    </>
   );
-}
 
-function PaginationNext({ href, disabled }: PaginationNavigationProps) {
-  if (disabled || !href) {
+  if (!href) {
+    // A link without an href is not focusable; role and aria-disabled make
+    // screen readers announce it as an unavailable link rather than text.
     return (
-      <span className="min-w-[90px] px-4 py-2 border border-gray-200 rounded-md bg-gray-50 text-gray-400 cursor-not-allowed font-medium text-sm">
-        Next &rarr;
-      </span>
+      <a
+        role="link"
+        aria-disabled="true"
+        className="min-w-[90px] px-4 py-2 border border-gray-200 rounded-md bg-gray-50 text-gray-400 cursor-not-allowed font-medium text-sm text-center"
+      >
+        {content}
+      </a>
     );
   }
 
   return (
     <Link
       href={href}
-      className="min-w-[90px] px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-all font-medium text-sm"
-      aria-label="Next page"
+      className={`min-w-[90px] px-4 py-2 border border-gray-300 rounded-md bg-white text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-all font-medium text-sm text-center ${focusRing}`}
+      aria-label={`${label} page`}
     >
-      Next &rarr;
+      {content}
     </Link>
   );
 }
